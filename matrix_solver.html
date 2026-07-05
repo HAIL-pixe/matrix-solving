@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix Solver</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    padding: 20px;
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 24px;
+    font-size: 28px;
+    font-weight: 600;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .mode-tab {
+    padding: 8px 14px;
+    border: 1px solid #d1d1d6;
+    border-radius: 8px;
+    background: #fff;
+    color: #666;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .mode-tab:hover { background: #f0f0f0; }
+  .mode-tab.active {
+    background: #1d1d1f;
+    color: #fff;
+    border-color: #1d1d1f;
+  }
+  .section { display: none; }
+  .section.active { display: block; }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .input-group { margin-bottom: 14px; }
+  .input-group label {
+    display: block;
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .matrix-input, .vector-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d1d6;
+    border-radius: 10px;
+    background: #fafafa;
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 14px;
+    resize: vertical;
+  }
+  .matrix-input:focus, .vector-input:focus {
+    outline: none;
+    border-color: #1d1d1f;
+  }
+  .grid-inputs {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .grid-inputs input {
+    padding: 10px;
+    border: 1px solid #d1d1d6;
+    border-radius: 8px;
+    background: #fafafa;
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 14px;
+    text-align: center;
+    width: 100%;
+  }
+  .grid-inputs input:focus {
+    outline: none;
+    border-color: #1d1d1f;
+  }
+  .btn-solve {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: #1d1d1f;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-solve:hover { opacity: 0.85; }
+  .result-box {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #f5f5f7;
+    border: 1px solid #e5e5ea;
+  }
+  .result-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #666;
+    margin-bottom: 8px;
+    text-transform: lowercase;
+  }
+  .result-matrix {
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .result-value {
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .result-vector {
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 15px;
+  }
+  .error-msg { color: #ff3b30; font-size: 14px; }
+  .hint { font-size: 12px; color: #999; margin-top: 4px; }
+  .steps-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid #e5e5ea;
+  }
+  .steps-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    margin-bottom: 6px;
+  }
+  .step-line {
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 11px;
+    color: #888;
+    line-height: 1.6;
+    white-space: pre;
+  }
+  .dim-selector {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .dim-selector label { font-size: 14px; color: #666; }
+  .dim-selector select {
+    padding: 6px 10px;
+    border: 1px solid #d1d1d6;
+    border-radius: 8px;
+    background: #fafafa;
+    font-size: 14px;
+  }
+  .hidden { display: none !important; }
+  .footer {
+    text-align: center;
+    margin-top: 30px;
+    font-size: 12px;
+    color: #999;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🧮 Matrix Solver</h1>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="inverse" onclick="setMode('inverse')">find inverse</button>
+    <button class="mode-tab" data-mode="system" onclick="setMode('system')">solve ax=b</button>
+    <button class="mode-tab" data-mode="det" onclick="setMode('det')">determinant</button>
+    <button class="mode-tab" data-mode="rref" onclick="setMode('rref')">rref</button>
+    <button class="mode-tab" data-mode="eigen" onclick="setMode('eigen')">eigenvalues</button>
+    <button class="mode-tab" data-mode="ops" onclick="setMode('ops')">operations</button>
+  </div>
+
+  <div class="card">
+    <!-- INVERSE MODE -->
+    <div class="section active" id="sec-inverse">
+      <div class="dim-selector">
+        <label>matrix size:</label>
+        <select id="inv-dim" onchange="buildGrid('inv')">
+          <option value="2">2×2</option>
+          <option value="3" selected>3×3</option>
+          <option value="4">4×4</option>
+        </select>
+      </div>
+      <div class="grid-inputs" id="inv-grid" style="grid-template-columns: repeat(3, 1fr);"></div>
+      <button class="btn-solve" onclick="solveInverse()">find inverse</button>
+      <div id="inv-result"></div>
+    </div>
+
+    <!-- SYSTEM MODE -->
+    <div class="section" id="sec-system">
+      <div class="dim-selector">
+        <label>system size:</label>
+        <select id="sys-dim" onchange="buildGrid('sys')">
+          <option value="2">2×2</option>
+          <option value="3" selected>3×3</option>
+          <option value="4">4×4</option>
+        </select>
+      </div>
+      <label style="font-size:14px;color:#666;display:block;margin-bottom:6px;font-weight:500;">matrix a:</label>
+      <div class="grid-inputs" id="sys-a-grid" style="grid-template-columns: repeat(3, 1fr);"></div>
+      <label style="font-size:14px;color:#666;display:block;margin:14px 0 6px 0;font-weight:500;">vector b:</label>
+      <div class="grid-inputs" id="sys-b-grid" style="grid-template-columns: repeat(3, 1fr);"></div>
+      <button class="btn-solve" onclick="solveSystem()">solve system</button>
+      <div id="sys-result"></div>
+    </div>
+
+    <!-- DETERMINANT MODE -->
+    <div class="section" id="sec-det">
+      <div class="dim-selector">
+        <label>matrix size:</label>
+        <select id="det-dim" onchange="buildGrid('det')">
+          <option value="2">2×2</option>
+          <option value="3" selected>3×3</option>
+          <option value="4">4×4</option>
+        </select>
+      </div>
+      <div class="grid-inputs" id="det-grid" style="grid-template-columns: repeat(3, 1fr);"></div>
+      <button class="btn-solve" onclick="solveDet()">calculate determinant</button>
+      <div id="det-result"></div>
+    </div>
+
+    <!-- RREF MODE -->
+    <div class="section" id="sec-rref">
+      <div class="input-group">
+        <label>enter matrix (one row per line, numbers separated by spaces):</label>
+        <textarea class="matrix-input" id="rref-input" rows="5" placeholder="2 1 -1&#10;-3 -1 2&#10;-2 1 2"></textarea>
+        <div class="hint">example: each row on a new line with spaces between numbers</div>
+      </div>
+      <button class="btn-solve" onclick="solveRREF()">compute rref</button>
+      <div id="rref-result"></div>
+    </div>
+
+    <!-- EIGENVALUES MODE -->
+    <div class="section" id="sec-eigen">
+      <div class="dim-selector">
+        <label>matrix size:</label>
+        <select id="eig-dim" onchange="buildGrid('eig')">
+          <option value="2">2×2</option>
+          <option value="3" selected>3×3</option>
+        </select>
+      </div>
+      <div class="grid-inputs" id="eig-grid" style="grid-template-columns: repeat(3, 1fr);"></div>
+      <button class="btn-solve" onclick="solveEigen()">find eigenvalues</button>
+      <div id="eig-result"></div>
+    </div>
+
+    <!-- OPERATIONS MODE -->
+    <div class="section" id="sec-ops">
+      <div class="input-group">
+        <label>matrix a:</label>
+        <textarea class="matrix-input" id="ops-a" rows="3" placeholder="2 1 -1&#10;-3 -1 2&#10;-2 1 2"></textarea>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">
+        <button class="mode-tab" style="flex:1;min-width:80px;" onclick="setOp('add')">a + b</button>
+        <button class="mode-tab" style="flex:1;min-width:80px;" onclick="setOp('sub')">a - b</button>
+        <button class="mode-tab" style="flex:1;min-width:80px;" onclick="setOp('mul')">a × b</button>
+        <button class="mode-tab" style="flex:1;min-width:80px;" onclick="setOp('trans')">aᵀ</button>
+        <button class="mode-tab" style="flex:1;min-width:80px;" onclick="setOp('pow')">aⁿ</button>
+      </div>
+      <div class="input-group" id="ops-b-group">
+        <label>matrix b:</label>
+        <textarea class="matrix-input" id="ops-b" rows="3" placeholder="1 0 0&#10;0 1 0&#10;0 0 1"></textarea>
+      </div>
+      <div class="input-group hidden" id="ops-n-group">
+        <label>power n:</label>
+        <input class="vector-input" id="ops-n" type="number" value="2" style="width:80px;">
+      </div>
+      <button class="btn-solve" onclick="solveOps()">calculate</button>
+      <div id="ops-result"></div>
+    </div>
+  </div>
+
+  <div class="footer">matrix solver — built with javascript, no server required</div>
+</div>
+
+<script>
+let currentOp = 'add';
+
+function setMode(mode) {
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelector(`.mode-tab[data-mode="${mode}"]`).classList.add('active');
+  document.getElementById('sec-' + mode).classList.add('active');
+}
+
+function setOp(op) {
+  currentOp = op;
+  document.getElementById('ops-b-group').classList.toggle('hidden', op === 'trans' || op === 'pow');
+  document.getElementById('ops-n-group').classList.toggle('hidden', op !== 'pow');
+}
+
+function buildGrid(prefix) {
+  const dim = parseInt(document.getElementById(prefix + '-dim').value);
+  const grid = document.getElementById(prefix + '-grid');
+  grid.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
+  grid.innerHTML = '';
+  for (let i = 0; i < dim * dim; i++) {
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.id = `${prefix}-cell-${i}`;
+    inp.placeholder = '0';
+    grid.appendChild(inp);
+  }
+  if (prefix === 'sys') {
+    const bgrid = document.getElementById('sys-b-grid');
+    bgrid.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
+    bgrid.innerHTML = '';
+    for (let i = 0; i < dim; i++) {
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.id = `sys-b-${i}`;
+      inp.placeholder = '0';
+      bgrid.appendChild(inp);
+    }
+  }
+}
+
+function getGridValues(prefix, dim) {
+  const vals = [];
+  for (let i = 0; i < dim * dim; i++) {
+    const v = document.getElementById(`${prefix}-cell-${i}`).value.trim();
+    vals.push(v === '' ? 0 : parseFloat(v));
+  }
+  const mat = [];
+  for (let i = 0; i < dim; i++) mat.push(vals.slice(i * dim, (i + 1) * dim));
+  return mat;
+}
+
+function getVectorValues(prefix, dim) {
+  const vals = [];
+  for (let i = 0; i < dim; i++) {
+    const v = document.getElementById(`${prefix}-b-${i}`).value.trim();
+    vals.push(v === '' ? 0 : parseFloat(v));
+  }
+  return vals;
+}
+
+function formatNum(x, decimals = 4) {
+  if (Math.abs(x) < 1e-10) return "0";
+  if (Math.abs(x - Math.round(x)) < 1e-10) return String(Math.round(x));
+  return x.toFixed(decimals);
+}
+
+function matrixToString(M, decimals = 4) {
+  if (!Array.isArray(M) || M.length === 0) return "[]";
+  const rows = M.map(row => {
+    if (Array.isArray(row)) {
+      return "  [" + row.map(x => formatNum(x, decimals).padStart(10)).join(", ") + "]";
+    }
+    return "  " + formatNum(row, decimals);
+  });
+  return "[
+" + rows.join("
+") + "
+]";
+}
+
+function parseMatrix(text) {
+  const lines = text.trim().split('\n').filter(l => l.trim() !== '');
+  return lines.map(line => line.trim().split(/\s+/).map(x => parseFloat(x)));
+}
+
+function matMul(A, B) {
+  const n = A.length, m = B[0].length, p = B.length;
+  const C = Array(n).fill(null).map(() => Array(m).fill(0));
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++)
+      for (let k = 0; k < p; k++)
+        C[i][j] += A[i][k] * B[k][j];
+  return C;
+}
+
+function matVecMul(A, v) {
+  return A.map(row => row.reduce((sum, a, i) => sum + a * v[i], 0));
+}
+
+function transpose(M) {
+  return M[0].map((_, j) => M.map(row => row[j]));
+}
+
+function determinant(M) {
+  const n = M.length;
+  if (n === 2) return M[0][0]*M[1][1] - M[0][1]*M[1][0];
+  if (n === 3) {
+    return M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])
+         - M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])
+         + M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]);
+  }
+  let det = 1;
+  const A = M.map(r => [...r]);
+  for (let i = 0; i < n; i++) {
+    let maxRow = i;
+    for (let k = i+1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+    if (Math.abs(A[maxRow][i]) < 1e-10) return 0;
+    if (maxRow !== i) { [A[i], A[maxRow]] = [A[maxRow], A[i]]; det *= -1; }
+    det *= A[i][i];
+    for (let k = i+1; k < n; k++) {
+      const factor = A[k][i] / A[i][i];
+      for (let j = i; j < n; j++) A[k][j] -= factor * A[i][j];
+    }
+  }
+  return det;
+}
+
+function gaussJordanInverse(M) {
+  const n = M.length;
+  const aug = M.map((row, i) => [...row, ...Array(n).fill(0).map((_, j) => j === i ? 1 : 0)]);
+  const steps = [];
+
+  for (let i = 0; i < n; i++) {
+    let maxRow = i;
+    for (let k = i+1; k < n; k++) if (Math.abs(aug[k][i]) > Math.abs(aug[maxRow][i])) maxRow = k;
+    if (Math.abs(aug[maxRow][i]) < 1e-10) return { error: "matrix is singular — no inverse exists!" };
+
+    if (maxRow !== i) {
+      [aug[i], aug[maxRow]] = [aug[maxRow], aug[i]];
+      steps.push(`swap r${i+1} <-> r${maxRow+1}`);
+    }
+
+    const pivot = aug[i][i];
+    for (let j = 0; j < 2*n; j++) aug[i][j] /= pivot;
+    steps.push(`r${i+1} = r${i+1} / ${formatNum(pivot)}`);
+
+    for (let k = 0; k < n; k++) {
+      if (k !== i && Math.abs(aug[k][i]) > 1e-10) {
+        const factor = aug[k][i];
+        for (let j = 0; j < 2*n; j++) aug[k][j] -= factor * aug[i][j];
+        steps.push(`r${k+1} = r${k+1} - (${formatNum(factor)}) * r${i+1}`);
+      }
+    }
+  }
+
+  const inv = aug.map(row => row.slice(n));
+  return { inverse: inv, steps };
+}
+
+function rref(M) {
+  const A = M.map(r => [...r]);
+  const m = A.length, n = A[0].length;
+  let lead = 0;
+
+  for (let r = 0; r < m; r++) {
+    if (lead >= n) break;
+    let i = r;
+    while (Math.abs(A[i][lead]) < 1e-10) {
+      i++;
+      if (i === m) { i = r; lead++; if (lead === n) break; }
+    }
+    if (lead >= n) break;
+    [A[r], A[i]] = [A[i], A[r]];
+    const piv = A[r][lead];
+    for (let j = 0; j < n; j++) A[r][j] /= piv;
+    for (let i2 = 0; i2 < m; i2++) {
+      if (i2 !== r && Math.abs(A[i2][lead]) > 1e-10) {
+        const f = A[i2][lead];
+        for (let j = 0; j < n; j++) A[i2][j] -= f * A[r][j];
+      }
+    }
+    lead++;
+  }
+
+  for (let i = 0; i < m; i++)
+    for (let j = 0; j < n; j++)
+      if (Math.abs(A[i][j]) < 1e-10) A[i][j] = 0;
+  return A;
+}
+
+function solveLinear(A, b) {
+  const n = A.length;
+  const aug = A.map((row, i) => [...row, b[i]]);
+
+  for (let i = 0; i < n; i++) {
+    let maxRow = i;
+    for (let k = i+1; k < n; k++) if (Math.abs(aug[k][i]) > Math.abs(aug[maxRow][i])) maxRow = k;
+    if (Math.abs(aug[maxRow][i]) < 1e-10) return { error: "system has no unique solution (singular matrix)" };
+    [aug[i], aug[maxRow]] = [aug[maxRow], aug[i]];
+    const pivot = aug[i][i];
+    for (let j = 0; j <= n; j++) aug[i][j] /= pivot;
+    for (let k = 0; k < n; k++) {
+      if (k !== i && Math.abs(aug[k][i]) > 1e-10) {
+        const factor = aug[k][i];
+        for (let j = 0; j <= n; j++) aug[k][j] -= factor * aug[i][j];
+      }
+    }
+  }
+
+  const x = aug.map(row => row[n]);
+  return { solution: x };
+}
+
+function charPoly2x2(M) {
+  const a = M[0][0], b = M[0][1], c = M[1][0], d = M[1][1];
+  const trace = a + d;
+  const det = a*d - b*c;
+  const disc = trace*trace - 4*det;
+  if (disc < 0) {
+    const real = trace/2, imag = Math.sqrt(-disc)/2;
+    return [
+      { re: real, im: imag, str: `${formatNum(real)} + ${formatNum(imag)}i` },
+      { re: real, im: -imag, str: `${formatNum(real)} - ${formatNum(imag)}i` }
+    ];
+  }
+  const sqrt = Math.sqrt(disc);
+  return [
+    { re: (trace + sqrt)/2, im: 0, str: formatNum((trace + sqrt)/2) },
+    { re: (trace - sqrt)/2, im: 0, str: formatNum((trace - sqrt)/2) }
+  ];
+}
+
+function charPoly3x3(M) {
+  const a = M[0][0], b = M[0][1], c = M[0][2];
+  const d = M[1][0], e = M[1][1], f = M[1][2];
+  const g = M[2][0], h = M[2][1], i = M[2][2];
+
+  const tr = a + e + i;
+  const detA = a*(e*i - f*h) - b*(d*i - f*g) + c*(d*h - e*g);
+  const minorSum = (a*e - b*d) + (a*i - c*g) + (e*i - f*h);
+
+  function evalPoly(x) {
+    return x*x*x - tr*x*x + minorSum*x - detA;
+  }
+
+  const roots = [];
+  const range = 20;
+  const steps = 2000;
+  let prev = evalPoly(-range);
+  for (let k = 1; k <= steps; k++) {
+    const x = -range + (2*range*k)/steps;
+    const curr = evalPoly(x);
+    if (prev * curr < 0) {
+      let lo = x - (2*range)/steps, hi = x;
+      let flo = evalPoly(lo), fhi = curr;
+      for (let iter = 0; iter < 30; iter++) {
+        const mid = (lo + hi) / 2;
+        const fmid = evalPoly(mid);
+        if (Math.abs(fmid) < 1e-10) { roots.push(mid); break; }
+        if (flo * fmid < 0) { hi = mid; fhi = fmid; }
+        else { lo = mid; flo = fmid; }
+      }
+      if (roots.length >= 3) break;
+    }
+    prev = curr;
+  }
+
+  const unique = [];
+  for (const r of roots) {
+    if (!unique.some(u => Math.abs(u - r) < 0.01)) unique.push(r);
+  }
+
+  if (unique.length === 1) {
+    const r1 = unique[0];
+    const p = r1 - tr;
+    const q = minorSum - p*r1;
+    const disc = p*p - 4*q;
+    if (disc < 0) {
+      const real = -p/2, imag = Math.sqrt(-disc)/2;
+      return [
+        { re: r1, im: 0, str: formatNum(r1) },
+        { re: real, im: imag, str: `${formatNum(real)} + ${formatNum(imag)}i` },
+        { re: real, im: -imag, str: `${formatNum(real)} - ${formatNum(imag)}i` }
+      ];
+    }
+  }
+
+  return unique.map(r => ({ re: r, im: 0, str: formatNum(r) }));
+}
+
+// ==================== SOLVERS ====================
+
+function solveInverse() {
+  const dim = parseInt(document.getElementById('inv-dim').value);
+  const M = getGridValues('inv', dim);
+  const resultDiv = document.getElementById('inv-result');
+
+  const det = determinant(M);
+  if (Math.abs(det) < 1e-10) {
+    resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">matrix is singular (det = 0) — no inverse exists!</div></div>`;
+    return;
+  }
+
+  const { inverse, steps, error } = gaussJordanInverse(M);
+  if (error) {
+    resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">${error}</div></div>`;
+    return;
+  }
+
+  let html = `<div class="result-box">`;
+  html += `<div class="result-title">determinant</div>`;
+  html += `<div class="result-value">${formatNum(det)}</div>`;
+  html += `<div class="result-title" style="margin-top:12px;">inverse a⁻¹</div>`;
+  html += `<div class="result-matrix">${matrixToString(inverse)}</div>`;
+
+  const verify = matMul(M, inverse);
+  html += `<div class="result-title" style="margin-top:12px;">verification: a × a⁻¹</div>`;
+  html += `<div class="result-matrix">${matrixToString(verify)}</div>`;
+
+  html += `<div class="steps-box"><div class="steps-title">gauss-jordan steps</div>`;
+  html += `<div class="step-line">${steps.join('\n')}</div></div>`;
+  html += `</div>`;
+  resultDiv.innerHTML = html;
+}
+
+function solveSystem() {
+  const dim = parseInt(document.getElementById('sys-dim').value);
+  const A = getGridValues('sys', dim);
+  const b = getVectorValues('sys', dim);
+  const resultDiv = document.getElementById('sys-result');
+
+  const { solution, error } = solveLinear(A, b);
+  if (error) {
+    resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">${error}</div></div>`;
+    return;
+  }
+
+  const det = determinant(A);
+  let html = `<div class="result-box">`;
+  html += `<div class="result-title">solution x</div>`;
+  html += `<div class="result-vector">[${solution.map((x, i) => `x${i+1} = ${formatNum(x)}`).join(', ')}]</div>`;
+
+  const verify = matVecMul(A, solution);
+  html += `<div class="result-title" style="margin-top:12px;">verification: a × x</div>`;
+  html += `<div class="result-vector">[${verify.map(x => formatNum(x)).join(', ')}]</div>`;
+  html += `<div class="hint">expected b = [${b.join(', ')}]</div>`;
+
+  if (Math.abs(det) > 1e-10) {
+    const { inverse } = gaussJordanInverse(A);
+    html += `<div class="result-title" style="margin-top:12px;">inverse a⁻¹ (for reference)</div>`;
+    html += `<div class="result-matrix">${matrixToString(inverse)}</div>`;
+  }
+  html += `</div>`;
+  resultDiv.innerHTML = html;
+}
+
+function solveDet() {
+  const dim = parseInt(document.getElementById('det-dim').value);
+  const M = getGridValues('det', dim);
+  const resultDiv = document.getElementById('det-result');
+
+  const det = determinant(M);
+  let html = `<div class="result-box">`;
+  html += `<div class="result-title">determinant</div>`;
+  html += `<div class="result-value">${formatNum(det)}</div>`;
+  if (Math.abs(det) < 1e-10) {
+    html += `<div class="error-msg" style="margin-top:8px;">matrix is singular (no inverse exists)</div>`;
+  }
+  html += `</div>`;
+  resultDiv.innerHTML = html;
+}
+
+function solveRREF() {
+  const text = document.getElementById('rref-input').value;
+  const resultDiv = document.getElementById('rref-result');
+
+  try {
+    const M = parseMatrix(text);
+    if (M.length === 0 || M.some(r => r.length !== M[0].length)) {
+      resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">invalid matrix — all rows must have same length</div></div>`;
+      return;
+    }
+    const R = rref(M);
+    let html = `<div class="result-box">`;
+    html += `<div class="result-title">reduced row echelon form</div>`;
+    html += `<div class="result-matrix">${matrixToString(R)}</div>`;
+    html += `</div>`;
+    resultDiv.innerHTML = html;
+  } catch (e) {
+    resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">error parsing matrix</div></div>`;
+  }
+}
+
+function solveEigen() {
+  const dim = parseInt(document.getElementById('eig-dim').value);
+  const M = getGridValues('eig', dim);
+  const resultDiv = document.getElementById('eig-result');
+
+  let eigenvals = dim === 2 ? charPoly2x2(M) : charPoly3x3(M);
+
+  let html = `<div class="result-box">`;
+  html += `<div class="result-title">eigenvalues</div>`;
+  eigenvals.forEach((ev, i) => {
+    html += `<div class="result-value" style="font-size:16px;margin:4px 0;">λ${i+1} = ${ev.str}</div>`;
+  });
+  html += `</div>`;
+  resultDiv.innerHTML = html;
+}
+
+function solveOps() {
+  const aText = document.getElementById('ops-a').value;
+  const resultDiv = document.getElementById('ops-result');
+
+  try {
+    const A = parseMatrix(aText);
+    let result, title;
+
+    if (currentOp === 'trans') {
+      result = transpose(A);
+      title = 'transpose aᵀ';
+    } else if (currentOp === 'pow') {
+      const n = parseInt(document.getElementById('ops-n').value);
+      result = A;
+      for (let i = 1; i < n; i++) result = matMul(result, A);
+      title = `a^${n}`;
+    } else {
+      const bText = document.getElementById('ops-b').value;
+      const B = parseMatrix(bText);
+      if (currentOp === 'add') {
+        if (A.length !== B.length || A[0].length !== B[0].length) {
+          resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">matrices must have same dimensions for addition</div></div>`;
+          return;
+        }
+        result = A.map((row, i) => row.map((a, j) => a + B[i][j]));
+        title = 'a + b';
+      } else if (currentOp === 'sub') {
+        if (A.length !== B.length || A[0].length !== B[0].length) {
+          resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">matrices must have same dimensions for subtraction</div></div>`;
+          return;
+        }
+        result = A.map((row, i) => row.map((a, j) => a - B[i][j]));
+        title = 'a - b';
+      } else if (currentOp === 'mul') {
+        if (A[0].length !== B.length) {
+          resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">a columns (${A[0].length}) must equal b rows (${B.length})</div></div>`;
+          return;
+        }
+        result = matMul(A, B);
+        title = 'a × b';
+      }
+    }
+
+    let html = `<div class="result-box">`;
+    html += `<div class="result-title">${title}</div>`;
+    html += `<div class="result-matrix">${matrixToString(result)}</div>`;
+    html += `</div>`;
+    resultDiv.innerHTML = html;
+  } catch (e) {
+    resultDiv.innerHTML = `<div class="result-box"><div class="error-msg">error: ${e.message}</div></div>`;
+  }
+}
+
+// Initialize
+buildGrid('inv');
+buildGrid('sys');
+buildGrid('det');
+buildGrid('eig');
+</script>
+</body>
+</html>
